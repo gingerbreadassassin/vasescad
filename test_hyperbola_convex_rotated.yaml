@@ -1,0 +1,15 @@
+name: Hyperbola Convex Rotated
+initial_diameter: 40
+fill_bottom: false
+wall_thickness: 1
+resolution: 256
+curve_points: 800
+
+curves:
+  - shape: hyperbola
+    profile: convex
+    rotated: true
+    coefficients:
+      A: 10
+      B: 10
+    height: 40

@@ -138,22 +138,22 @@ def _raw_ellipse(t, coeffs):
 
 def _raw_parabola(t, coeffs):
     A = coeffs["A"]
-    return A * t * t
+    return math.sqrt(max(0.0, t / A))
 
 
 def _raw_parabola_rotated(t, coeffs):
     A = coeffs["A"]
-    return math.sqrt(max(0.0, t / A))
+    return A * t * t
 
 
 def _raw_hyperbola(t, coeffs):
     A, B = coeffs["A"], coeffs["B"]
-    return (B / A) * math.sqrt(max(0.0, t * t + 2.0 * A * t))
+    return A * (math.sqrt(1.0 + (t / B) ** 2) - 1.0)
 
 
 def _raw_hyperbola_rotated(t, coeffs):
     A, B = coeffs["A"], coeffs["B"]
-    return A * (math.sqrt(1.0 + (t / B) ** 2) - 1.0)
+    return (B / A) * math.sqrt(max(0.0, t * t + 2.0 * A * t))
 
 
 def _get_raw_func(shape, rotated, coeffs):
@@ -197,6 +197,10 @@ def compute_curve(r_start, z_start, curve, num_points):
 
     sign = 1.0 if profile == "concave" else -1.0
     apex_at_end = height < 0
+
+    decelerating = (shape == "parabola" and not rotated) or (shape == "hyperbola" and rotated)
+    if decelerating != apex_at_end:
+        sign = -sign
 
     raw = _get_raw_func(shape, rotated, coeffs)
 

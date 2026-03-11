@@ -98,10 +98,10 @@ Applies to circle, ellipse, parabola, hyperbola. Ignored for line.
 
 ## Rotated (parabola/hyperbola only)
 
-- `rotated: false` (default): curve opens toward the radius axis.
-  Vertical tangent at apex.
-- `rotated: true`: curve opens toward the height axis.
+- `rotated: false` (default): curve opens toward the height axis.
   Horizontal tangent at apex.
+- `rotated: true`: curve opens toward the radius axis.
+  Vertical tangent at apex.
 
 ## Cutoff
 

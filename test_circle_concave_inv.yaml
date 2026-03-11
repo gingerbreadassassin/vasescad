@@ -1,0 +1,14 @@
+name: Circle Concave
+initial_diameter: 80
+fill_bottom: false
+wall_thickness: 1
+resolution: 256
+curve_points: 800
+
+curves:
+  - shape: circle
+    profile: concave
+    coefficients:
+      r: 40
+    height: -30
+    cutoff: 10
