@@ -513,11 +513,21 @@ def main():
         help="Skip generating the profile preview image",
     )
     parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="Only generate the profile preview image, skip .scad and .stl output",
+    )
+    parser.add_argument(
         "--render",
         action="store_true",
         help="Render STL via OpenSCAD after generating .scad",
     )
     args = parser.parse_args()
+
+    if args.preview and args.no_preview:
+        parser.error("--preview and --no-preview are mutually exclusive")
+    if args.preview and args.render:
+        parser.error("--preview and --render are mutually exclusive")
 
     if not args.input.exists():
         print(f"Error: {args.input} not found", file=sys.stderr)
@@ -552,16 +562,17 @@ def main():
         except ImportError:
             print("Warning: matplotlib not installed, skipping preview", file=sys.stderr)
 
-    write_scad(
-        polygon,
-        config.get("resolution", 64),
-        config.get("name", "vase"),
-        args.input.name,
-        output,
-    )
+    if not args.preview:
+        write_scad(
+            polygon,
+            config.get("resolution", 64),
+            config.get("name", "vase"),
+            args.input.name,
+            output,
+        )
 
-    if args.render:
-        _render_stl(output)
+        if args.render:
+            _render_stl(output)
 
 
 if __name__ == "__main__":
