@@ -439,6 +439,76 @@ def render_preview(outer, inner, segments, config, output_path):
     if segments:
         ax.axhline(y=0, color="gray", linewidth=0.5, linestyle=":")
 
+    # ── Dimension annotations ────────────────────────────────────────────────
+    dim_color = "#444444"
+    dim_lw = 0.8
+    z_off = z_max * 0.025
+    pad = r_max * 0.35
+
+    max_r_idx = max(range(len(outer_r)), key=lambda i: outer_r[i])
+    max_r_val = outer_r[max_r_idx]
+    z_at_max_r = outer_z[max_r_idx]
+
+    filtered = [
+        (r, z) for r, z in zip(outer_r, outer_z) if r > 0.5
+    ]
+    if filtered:
+        min_r_val, z_at_min_r = min(filtered, key=lambda p: p[0])
+    else:
+        min_r_val = None
+
+    total_height = z_max
+    bbox_style = dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.8)
+
+    # Max diameter
+    y_md = z_at_max_r - z_off
+    ax.annotate(
+        "",
+        xy=(max_r_val, y_md),
+        xytext=(-max_r_val, y_md),
+        arrowprops=dict(arrowstyle="<->", color=dim_color, lw=dim_lw),
+    )
+    ax.text(
+        0, y_md, f"Max \u2300 {max_r_val * 2:.1f}mm",
+        ha="center", va="top", fontsize=7, color=dim_color, bbox=bbox_style,
+    )
+
+    # Min diameter (only when meaningfully different from max)
+    if min_r_val is not None and abs(min_r_val - max_r_val) > 0.5:
+        y_mn = z_at_min_r + z_off
+        ax.annotate(
+            "",
+            xy=(min_r_val, y_mn),
+            xytext=(-min_r_val, y_mn),
+            arrowprops=dict(arrowstyle="<->", color=dim_color, lw=dim_lw),
+        )
+        ax.text(
+            0, y_mn, f"Min \u2300 {min_r_val * 2:.1f}mm",
+            ha="center", va="bottom", fontsize=7, color=dim_color, bbox=bbox_style,
+        )
+
+    # Total height
+    h_x = -(r_max + pad * 0.7)
+    tick_w = z_max * 0.01
+    ax.annotate(
+        "",
+        xy=(h_x, 0),
+        xytext=(h_x, total_height),
+        arrowprops=dict(arrowstyle="<->", color=dim_color, lw=dim_lw),
+    )
+    ax.plot([h_x - tick_w, h_x + tick_w], [0, 0], color=dim_color, lw=dim_lw)
+    ax.plot(
+        [h_x - tick_w, h_x + tick_w],
+        [total_height, total_height],
+        color=dim_color,
+        lw=dim_lw,
+    )
+    ax.text(
+        h_x, total_height / 2, f"{total_height:.1f}mm  ",
+        ha="right", va="center", fontsize=7, color=dim_color, rotation=90,
+    )
+
+    # ── Axes ───────────────────────────────────────────────────────────────────
     ax.set_aspect("equal")
     ax.set_xlabel("Radius (mm)")
     ax.set_ylabel("Height (mm)")
@@ -446,8 +516,7 @@ def render_preview(outer, inner, segments, config, output_path):
     ax.grid(True, alpha=0.2)
     ax.legend(loc="upper left", fontsize=8)
 
-    pad = r_max * 0.35
-    ax.set_xlim(-(r_max + pad), r_max + pad)
+    ax.set_xlim(-(r_max + pad * 1.15), r_max + pad)
     ax.set_ylim(-z_max * 0.05, z_max * 1.05)
 
     fig.tight_layout()
