@@ -22,7 +22,7 @@ SHAPES = {
     "ellipse": {"coeffs": ["A", "B", "r"]},
     "parabola": {"coeffs": ["A"]},
     "hyperbola": {"coeffs": ["A", "B"]},
-    "line": {"coeffs": ["end_radius"]},
+    "line": {"coeffs": []},
 }
 
 DEFAULTS = {
@@ -189,7 +189,8 @@ def compute_curve(r_start, z_start, curve, num_points):
         return [(r_start, z_start)], False
 
     if shape == "line":
-        return _compute_line(r_start, z_start, coeffs["end_radius"], H, num_points)
+        end_radius = _resolve_end_radius(coeffs.get("end_radius"), r_start)
+        return _compute_line(r_start, z_start, end_radius, H, num_points)
 
     profile = curve["profile"]
     cutoff = curve.get("cutoff", 0)
@@ -234,6 +235,14 @@ def compute_curve(r_start, z_start, curve, num_points):
         points.append((radius, z))
 
     return points, axis_crossed
+
+
+def _resolve_end_radius(raw, r_start):
+    if raw is None:
+        return r_start
+    if isinstance(raw, str) and raw[:1] in ("+", "-"):
+        return r_start + float(raw)
+    return float(raw)
 
 
 def _compute_line(r_start, z_start, end_radius, H, num_points):
