@@ -61,16 +61,19 @@ def load_config(path):
 
 
 def _validate_curve(curve, idx):
-    for field in ("profile", "shape", "height"):
+    for field in ("shape", "height"):
         if field not in curve:
             raise ValueError(f"Curve {idx}: missing '{field}'")
-
-    if curve["profile"] not in ("concave", "convex"):
-        raise ValueError(f"Curve {idx}: profile must be 'concave' or 'convex'")
 
     shape = curve["shape"]
     if shape not in SHAPES:
         raise ValueError(f"Curve {idx}: unknown shape '{shape}'")
+
+    if shape != "line":
+        if "profile" not in curve:
+            raise ValueError(f"Curve {idx}: missing 'profile'")
+        if curve["profile"] not in ("concave", "convex"):
+            raise ValueError(f"Curve {idx}: profile must be 'concave' or 'convex'")
 
     coeffs = curve.get("coefficients", {})
     for name in SHAPES[shape]["coeffs"]:
@@ -180,19 +183,20 @@ def compute_curve(r_start, z_start, curve, num_points):
     shape = curve["shape"]
     coeffs = curve.get("coefficients", {})
     height = curve["height"]
-    profile = curve["profile"]
-    cutoff = curve.get("cutoff", 0)
-    rotated = curve.get("rotated", False)
 
     H = abs(height)
     if H == 0 or num_points < 2:
         return [(r_start, z_start)], False
 
-    sign = 1.0 if profile == "concave" else -1.0
-    apex_at_end = height < 0
-
     if shape == "line":
         return _compute_line(r_start, z_start, coeffs["end_radius"], H, num_points)
+
+    profile = curve["profile"]
+    cutoff = curve.get("cutoff", 0)
+    rotated = curve.get("rotated", False)
+
+    sign = 1.0 if profile == "concave" else -1.0
+    apex_at_end = height < 0
 
     raw = _get_raw_func(shape, rotated, coeffs)
 
@@ -279,7 +283,7 @@ def build_profile(config):
             {
                 "index": i,
                 "shape": curve["shape"],
-                "profile": curve["profile"],
+                "profile": curve.get("profile", "n/a"),
                 "z_start": z_start,
                 "z_end": z,
             }

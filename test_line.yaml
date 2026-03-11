@@ -1,0 +1,16 @@
+name: Line Test
+initial_diameter: 20
+fill_bottom: false
+wall_thickness: 1
+resolution: 128
+curve_points: 80
+
+curves:
+  - shape: line
+    height: 20
+    coefficients:
+      end_radius: 30
+  - shape: line
+    height: 30
+    coefficients:
+      end_radius: 20
