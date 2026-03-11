@@ -308,12 +308,20 @@ def build_profile(config):
     return outer, segments
 
 
-def build_cross_section(outer, wall_thickness, fill_bottom, initial_diameter):
+def build_cross_section(outer, wall_thickness, fill_bottom, initial_diameter, solid=False):
     """Build the closed 2D polygon for rotate_extrude().
+
+    When solid=True, generates a filled solid profile (no inner wall) suitable
+    for slicer vase/spiral mode where the slicer controls wall thickness.
 
     Returns (polygon_points, inner_profile).
     """
     inner = [(max(0.0, r - wall_thickness), z) for r, z in outer]
+
+    if solid:
+        polygon = _build_solid_polygon(outer, initial_diameter)
+        polygon = _deduplicate_points(polygon)
+        return polygon, inner
 
     if fill_bottom and initial_diameter > 0:
         inner_used = _trim_inner_for_fill(inner, wall_thickness)
@@ -341,6 +349,21 @@ def build_cross_section(outer, wall_thickness, fill_bottom, initial_diameter):
 
     polygon = _deduplicate_points(polygon)
     return polygon, inner
+
+
+def _build_solid_polygon(outer, initial_diameter):
+    """Build a solid cross-section polygon (no inner wall).
+
+    Closes the profile through the rotation axis, producing a filled solid
+    suitable for slicer vase/spiral mode.
+    """
+    polygon = [(0.0, 0.0)]
+    polygon.extend(outer)
+    top_r, top_z = outer[-1]
+    if top_r > 0:
+        polygon.append((0.0, top_z))
+    polygon.append((0.0, 0.0))
+    return polygon
 
 
 def _trim_inner_for_fill(inner, wall_thickness):
@@ -376,11 +399,12 @@ def _deduplicate_points(pts):
 # ─── Preview rendering ──────────────────────────────────────────────────────
 
 
-def render_preview(outer, inner, segments, config, output_path):
-    """Generate a 2D cross-section preview image (PNG)."""
-    import matplotlib
+def create_preview_figure(outer, inner, segments, config):
+    """Build a matplotlib Figure of the 2D cross-section preview.
 
-    matplotlib.use("Agg")
+    Returns the Figure without saving or closing it, so callers can
+    display it inline (notebooks) or save to disk (CLI).
+    """
     import matplotlib.pyplot as plt
 
     outer_r = [p[0] for p in outer]
@@ -520,6 +544,16 @@ def render_preview(outer, inner, segments, config, output_path):
     ax.set_ylim(-z_max * 0.05, z_max * 1.05)
 
     fig.tight_layout()
+    return fig
+
+
+def render_preview(outer, inner, segments, config, output_path):
+    """Generate a 2D cross-section preview image (PNG)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig = create_preview_figure(outer, inner, segments, config)
     fig.savefig(str(output_path), dpi=150)
     plt.close(fig)
     print(f"Preview: {output_path}")
@@ -552,7 +586,7 @@ def write_scad(polygon, resolution, name, source_name, output_path):
 
 
 def _render_stl(scad_path):
-    """Call OpenSCAD to render a .scad file to .stl."""
+    """Call OpenSCAD to render a .scad file to binary .stl."""
     stl_path = scad_path.with_suffix(".stl")
     openscad = shutil.which("openscad")
     if not openscad:
@@ -566,7 +600,12 @@ def _render_stl(scad_path):
     print(f"Rendering STL (this may take a moment)...")
     try:
         subprocess.run(
-            [openscad, "-o", str(stl_path), str(scad_path)],
+            [
+                openscad,
+                "-o", str(stl_path),
+                "--export-format", "binstl",
+                str(scad_path),
+            ],
             check=True,
             capture_output=True,
             text=True,
@@ -608,6 +647,11 @@ def main():
         action="store_true",
         help="Render STL via OpenSCAD after generating .scad",
     )
+    parser.add_argument(
+        "--solid",
+        action="store_true",
+        help="Generate a solid model (no inner wall) for slicer vase/spiral mode",
+    )
     args = parser.parse_args()
 
     if args.preview and args.no_preview:
@@ -640,6 +684,7 @@ def main():
         config["wall_thickness"],
         config.get("fill_bottom", False),
         config["initial_diameter"],
+        solid=args.solid,
     )
 
     if not args.no_preview:
