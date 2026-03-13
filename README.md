@@ -2,26 +2,40 @@
 
 Generate 3D-printable vases in OpenSCAD from YAML curve definitions.
 
-A Python script reads a YAML file describing a vase as a sequence of
-mathematical curve segments, computes the 2D profile, generates a
+Define a vase as a sequence of mathematical curve segments (circle, ellipse,
+parabola, hyperbola, line). vasescad computes the 2D profile, generates a
 cross-section preview image, and writes an OpenSCAD `.scad` file.
+
+## Installation
+
+```bash
+pip install .
+# or, with uv:
+uv pip install .
+```
+
+Requires Python 3.12+.
 
 ## Quick Start
 
 ```bash
-uv run python generate_vase.py example_vase.yaml
+vasescad examples/vase.yaml
 ```
 
 This produces:
-- `example_vase.png` — 2D cross-section preview
-- `example_vase.scad` — OpenSCAD file (open in OpenSCAD to render/export STL)
+- `examples/vase.png` — 2D cross-section preview
+- `examples/vase.scad` — OpenSCAD file (open in OpenSCAD to render/export STL)
 
 Options:
 ```bash
-python generate_vase.py input.yaml -o output.scad   # custom output path
-python generate_vase.py input.yaml --no-preview      # skip PNG generation
-python generate_vase.py input.yaml --render          # also render STL via OpenSCAD
+vasescad input.yaml -o output.scad   # custom output path
+vasescad input.yaml --no-preview     # skip PNG generation
+vasescad input.yaml --preview        # only generate preview, skip .scad
+vasescad input.yaml --render         # also render STL via OpenSCAD
+vasescad input.yaml --solid          # solid model for slicer vase/spiral mode
 ```
+
+You can also run via `python -m vasescad`.
 
 ## Docker / Podman
 
@@ -46,7 +60,7 @@ docker run --rm -v $(pwd):/work vasescad my_vase.yaml --render
 On SELinux systems (Fedora, RHEL) add `:Z` to the volume mount:
 
 ```bash
-podman run --rm -v $(pwd):/work:Z vasescad example_vase.yaml --render
+podman run --rm -v $(pwd):/work:Z vasescad examples/vase.yaml --render
 ```
 
 ## YAML Schema
@@ -58,6 +72,10 @@ fill_bottom: true            # solid flat disc at bottom (if diameter > 0)
 wall_thickness: 2            # mm
 resolution: 64               # $fn for rotate_extrude (circumferential segments)
 curve_points: 50             # sample points per curve segment
+
+print_volume:                # optional — warn if model exceeds printer limits
+  diameter: 210              # mm
+  height: 220                # mm
 
 curves:
   - profile: concave         # concave | convex
@@ -129,10 +147,14 @@ Coefficients: `A`, `B` (both positive).
 The curve is shifted to pass through the segment start point.
 
 ### line
-Coefficient: `end_radius` (target radius in mm).
-Linear interpolation. `profile` and height sign are ignored.
+Coefficient: `end_radius` (target radius in mm, or `"+2"` / `"-3"` for
+relative offset). `profile` and height sign are ignored.
 
 ## Axis Crossing
 
 If any curve's radius reaches zero, the profile is truncated there and
 treated as the top of the vase.
+
+## License
+
+MIT

@@ -1,10 +1,18 @@
 [project]
 name = "vasescad"
 version = "0.1.0"
-description = "Add your description here"
+description = "Generate 3D-printable vases in OpenSCAD from YAML curve definitions"
 readme = "README.md"
-requires-python = ">=3.14"
+license = "MIT"
+requires-python = ">=3.12"
+keywords = ["openscad", "3d-printing", "vase", "generative", "cad"]
 dependencies = [
-    "matplotlib>=3.10.8",
-    "pyyaml>=6.0.3",
+    "matplotlib>=3.9",
+    "pyyaml>=6.0",
 ]
+
+[project.urls]
+Repository = "https://github.com/connorgr/vasescad"
+
+[project.scripts]
+vasescad = "vasescad.cli:main"
