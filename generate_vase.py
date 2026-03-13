@@ -57,6 +57,9 @@ def load_config(path):
     for i, curve in enumerate(cfg["curves"]):
         _validate_curve(curve, i)
 
+    if "print_volume" in cfg:
+        _validate_print_volume(cfg["print_volume"])
+
     return cfg
 
 
@@ -116,6 +119,19 @@ def _validate_curve(curve, idx):
     elif shape == "hyperbola":
         if coeffs["A"] <= 0 or coeffs["B"] <= 0:
             raise ValueError(f"Curve {idx} (hyperbola): A and B must be > 0")
+
+
+def _validate_print_volume(pv):
+    if not isinstance(pv, dict):
+        raise ValueError("print_volume must be a mapping")
+    for key in pv:
+        if key not in ("diameter", "height"):
+            raise ValueError(f"print_volume: unknown key '{key}'")
+    for key in ("diameter", "height"):
+        if key in pv:
+            val = pv[key]
+            if not isinstance(val, (int, float)) or val <= 0:
+                raise ValueError(f"print_volume.{key} must be a positive number")
 
 
 # ─── Raw curve functions ────────────────────────────────────────────────────
@@ -308,15 +324,64 @@ def build_profile(config):
     return outer, segments
 
 
+def _inward_normal_at(points, i):
+    """Unit inward normal (toward r=0) to the profile at point i.
+
+    Uses finite differences; at endpoints uses one-sided difference.
+    Returns (nr, nz) or None if tangent is degenerate.
+    """
+    n = len(points)
+    if n < 2:
+        return None
+    if i == 0:
+        dr = points[1][0] - points[0][0]
+        dz = points[1][1] - points[0][1]
+    elif i == n - 1:
+        dr = points[-1][0] - points[-2][0]
+        dz = points[-1][1] - points[-2][1]
+    else:
+        dr = points[i + 1][0] - points[i - 1][0]
+        dz = points[i + 1][1] - points[i - 1][1]
+    length = math.sqrt(dr * dr + dz * dz)
+    if length < 1e-12:
+        return None
+    # Inward = toward axis: perpendicular to tangent, pointing toward smaller r.
+    # Tangent T = (dr, dz); inward normal N = (-dz, dr) normalized (points left in r-z).
+    nr = -dz / length
+    nz = dr / length
+    return (nr, nz)
+
+
+def _inner_profile_by_normal_offset(outer, wall_thickness):
+    """Inner profile by offsetting each outer point along the inward normal by wall_thickness."""
+    inner = []
+    for i, (r, z) in enumerate(outer):
+        n = _inward_normal_at(outer, i)
+        if n is None:
+            inner.append((max(0.0, r - wall_thickness), z))
+            continue
+        nr, nz = n
+        # Inner point = outer + thickness * inward_normal (move toward axis).
+        # N_in points inward (negative r), so adding moves the point inside.
+        r_in = r + wall_thickness * nr
+        z_in = z + wall_thickness * nz
+        inner.append((max(0.0, r_in), z_in))
+    return inner
+
+
 def build_cross_section(outer, wall_thickness, fill_bottom, initial_diameter, solid=False):
     """Build the closed 2D polygon for rotate_extrude().
 
     When solid=True, generates a filled solid profile (no inner wall) suitable
     for slicer vase/spiral mode where the slicer controls wall thickness.
 
+    Inner wall is offset along the inward normal to the outer curve so wall
+    thickness is uniform perpendicular to the surface (avoids thin shells at
+    steep/curved regions).
+
     Returns (polygon_points, inner_profile).
     """
-    inner = [(max(0.0, r - wall_thickness), z) for r, z in outer]
+    inner = _inner_profile_by_normal_offset(outer, wall_thickness)
 
     if solid:
         polygon = _build_solid_polygon(outer, initial_diameter)
@@ -394,6 +459,43 @@ def _deduplicate_points(pts):
         if abs(p[0] - result[-1][0]) > 1e-6 or abs(p[1] - result[-1][1]) > 1e-6:
             result.append(p)
     return result
+
+
+# ─── Print-volume constraint checking ────────────────────────────────────────
+
+
+def check_print_volume(outer, segments, config):
+    """Compare the profile against print_volume constraints.
+
+    Returns a list of warning strings (empty if everything fits).
+    """
+    pv = config.get("print_volume")
+    if not pv:
+        return []
+
+    outer_r = [p[0] for p in outer]
+    max_diameter = max(outer_r) * 2 if outer_r else 0
+    total_height = segments[-1]["z_end"] if segments else 0
+
+    warnings = []
+
+    pv_diam = pv.get("diameter")
+    if pv_diam is not None and max_diameter > pv_diam + 1e-6:
+        excess = max_diameter - pv_diam
+        warnings.append(
+            f"Model diameter {max_diameter:.1f}mm exceeds "
+            f"print volume diameter {pv_diam:.0f}mm (by {excess:.1f}mm)"
+        )
+
+    pv_height = pv.get("height")
+    if pv_height is not None and total_height > pv_height + 1e-6:
+        excess = total_height - pv_height
+        warnings.append(
+            f"Model height {total_height:.1f}mm exceeds "
+            f"print volume height {pv_height:.0f}mm (by {excess:.1f}mm)"
+        )
+
+    return warnings
 
 
 # ─── Preview rendering ──────────────────────────────────────────────────────
@@ -532,6 +634,34 @@ def create_preview_figure(outer, inner, segments, config):
         ha="right", va="center", fontsize=7, color=dim_color, rotation=90,
     )
 
+    # ── Print-volume boundaries ─────────────────────────────────────────────
+    pv = config.get("print_volume", {})
+    pv_diam = pv.get("diameter")
+    pv_height = pv.get("height")
+    pv_style = dict(color="red", linewidth=1, linestyle="--", alpha=0.5)
+    warnings = check_print_volume(outer, segments, config)
+
+    if pv_diam is not None:
+        half = pv_diam / 2
+        if pv_height is not None:
+            diam_label = f"Print volume ({pv_diam:.0f}\u00d7{pv_height:.0f}mm)"
+        else:
+            diam_label = f"Print volume \u2300{pv_diam:.0f}mm"
+        ax.axvline(x=half, **pv_style, label=diam_label)
+        ax.axvline(x=-half, **pv_style)
+    if pv_height is not None:
+        height_label = None if pv_diam is not None else f"Print volume h={pv_height:.0f}mm"
+        ax.axhline(y=pv_height, **pv_style, label=height_label)
+
+    if warnings:
+        warning_text = "\n".join(f"\u26a0 {w}" for w in warnings)
+        ax.text(
+            0.02, 0.98, warning_text,
+            transform=ax.transAxes, fontsize=8, color="red",
+            va="top", ha="left", fontstyle="italic",
+            bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="red", alpha=0.85),
+        )
+
     # ── Axes ───────────────────────────────────────────────────────────────────
     ax.set_aspect("equal")
     ax.set_xlabel("Radius (mm)")
@@ -540,8 +670,16 @@ def create_preview_figure(outer, inner, segments, config):
     ax.grid(True, alpha=0.2)
     ax.legend(loc="upper left", fontsize=8)
 
-    ax.set_xlim(-(r_max + pad * 1.15), r_max + pad)
-    ax.set_ylim(-z_max * 0.05, z_max * 1.05)
+    x_extent = r_max
+    if pv_diam is not None:
+        x_extent = max(x_extent, pv_diam / 2)
+    x_pad = x_extent * 0.35
+    ax.set_xlim(-(x_extent + x_pad * 1.15), x_extent + x_pad)
+
+    y_top = z_max
+    if pv_height is not None:
+        y_top = max(y_top, pv_height)
+    ax.set_ylim(-y_top * 0.05, y_top * 1.05)
 
     fig.tight_layout()
     return fig
@@ -678,6 +816,10 @@ def main():
     total_h = segments[-1]["z_end"] if segments else 0
     final_r = outer[-1][0] if outer else 0
     print(f"  {len(segments)} segment(s), height={total_h:.1f}mm, top radius={final_r:.1f}mm")
+
+    pv_warnings = check_print_volume(outer, segments, config)
+    for w in pv_warnings:
+        print(f"\033[1;33mWARNING: {w}\033[0m", file=sys.stderr)
 
     polygon, inner = build_cross_section(
         outer,

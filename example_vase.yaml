@@ -3,7 +3,7 @@ initial_diameter: 40    # 40mm base diameter
 fill_bottom: true       # solid bottom disc
 wall_thickness: 2       # 2mm walls
 resolution: 128         # smooth circumference
-curve_points: 80        # points per curve segment
+curve_points: 100       # points per curve segment
 
 curves:
   # Straight cylindrical base, 5mm tall
@@ -20,16 +20,16 @@ curves:
       r: 100
     height: 50
 
-  # Convex parabolic neck — tapers inward, smooth exit at top (apex at end)
-  - profile: convex
+  # Concave parabolic neck — tapers inward, smooth exit at top (apex at end)
+  - profile: concave
     shape: parabola
     coefficients:
-      A: 0.008
-    height: -40
+      A: 0.8
+    height: 40
 
   # Slight outward flare for the rim
   - profile: concave
     shape: line
     coefficients:
-      end_radius: 22
-    height: 15
+      end_radius: "+2"
+    height: 5

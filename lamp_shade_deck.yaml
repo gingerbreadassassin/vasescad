@@ -1,0 +1,49 @@
+name: Lamp Shade
+initial_diameter: 80    # 82mm base diameter
+fill_bottom: false      # solid bottom disc
+wall_thickness: 2       # 1mm walls
+resolution: 128         # smooth circumference
+curve_points: 80        # points per curve segment
+
+print_volume:
+  diameter: 210
+  height: 220
+
+curves:
+  # Straight cylindrical base
+  - shape: line
+    height: 3
+
+  # Concave circular groove for screws
+  - shape: circle
+    profile: concave
+    coefficients:
+      r: 4
+    height: -2
+
+  - shape: circle
+    profile: concave
+    coefficients:
+      r: 3
+    height: 2
+
+  # small hip for clearance
+  - shape: line
+    height: 4
+
+  # hyperbolic curve to direct light
+  # - shape: hyperbola
+  #   profile: convex
+  #   rotated: true
+  #   coefficients:
+  #     A: 100
+  #     B: 25
+  #   height: 170
+
+
+  - shape: parabola
+    profile: convex
+    coefficients:
+      A: 0.05
+    height: 160
+    cutoff: 2
