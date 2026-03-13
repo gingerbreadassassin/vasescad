@@ -1,7 +1,7 @@
 name: Lamp Shade
-initial_diameter: 80    # 82mm base diameter
-fill_bottom: false      # solid bottom disc
-wall_thickness: 2       # 1mm walls
+initial_diameter: 80    # 80mm base diameter
+fill_bottom: false      # no solid bottom disc
+wall_thickness: 2       # 2mm walls
 resolution: 128         # smooth circumference
 curve_points: 80        # points per curve segment
 
@@ -31,16 +31,7 @@ curves:
   - shape: line
     height: 4
 
-  # hyperbolic curve to direct light
-  # - shape: hyperbola
-  #   profile: convex
-  #   rotated: true
-  #   coefficients:
-  #     A: 100
-  #     B: 25
-  #   height: 170
-
-
+  # parabolic curve to direct light
   - shape: parabola
     profile: convex
     coefficients:

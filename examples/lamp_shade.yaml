@@ -1,7 +1,7 @@
 name: Lamp Shade
 initial_diameter: 82    # 82mm base diameter
-fill_bottom: false      # solid bottom disc
-wall_thickness: 2       # 1mm walls
+fill_bottom: false      # no solid bottom disc
+wall_thickness: 2       # 2mm walls
 resolution: 128         # smooth circumference
 curve_points: 80        # points per curve segment
 
@@ -34,11 +34,6 @@ curves:
     height: 4
 
   # Convex bell following fixture contour
-  # - shape: circle
-  #   profile: convex
-  #   coefficients:
-  #     r: 20
-  #   height: -20
   - shape: parabola
     profile: convex
     coefficients:
